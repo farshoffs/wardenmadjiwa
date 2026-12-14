@@ -1,0 +1,121 @@
+package my.edu.smssmj.warden;
+
+import android.content.Context;
+import android.net.*;
+import android.os.SystemClock;
+import fi.iki.elonen.NanoHTTPD;
+import org.json.*;
+import java.io.*;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import java.security.*;
+import java.util.*;
+
+final class LanServer extends NanoHTTPD {
+ interface Backend {
+  String data();
+  boolean save(String revision,String raw);
+  void refresh();
+ }
+ private final Context context;
+ private final Backend backend;
+ private final String address;
+ private final SecureRandom random=new SecureRandom();
+ private String code="",token="";
+ private long codeUntil,tokenUntil,tokenMax,blockedUntil;
+ private int failures;
+ static final int PORT=8080;
+ private static final int MAX=2_000_000;
+ LanServer(Context c,String ip,Backend b){super(ip,PORT);context=c;address=ip;backend=b;}
+ static String localIp(Context context){
+  ConnectivityManager cm=(ConnectivityManager)context.getSystemService(Context.CONNECTIVITY_SERVICE);
+  if(cm==null)return "";
+  Network active=cm.getActiveNetwork();
+  Network[] nets=cm.getAllNetworks();
+  ArrayList<Network> ordered=new ArrayList<>();
+  if(active!=null)ordered.add(active);
+  for(Network n:nets)if(!ordered.contains(n))ordered.add(n);
+  for(Network n:ordered){
+   NetworkCapabilities caps=cm.getNetworkCapabilities(n);
+   if(caps==null||(!caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)&&!caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)))continue;
+   LinkProperties lp=cm.getLinkProperties(n);
+   if(lp==null)continue;
+   for(LinkAddress link:lp.getLinkAddresses()){
+    InetAddress a=link.getAddress();
+    if(a instanceof Inet4Address&&a.isSiteLocalAddress()&&!a.isLoopbackAddress())return a.getHostAddress();
+   }
+  }
+  return "";
+ }
+ String url(){return "http://"+address+":"+PORT;}
+ private String hex(int size){byte[] b=new byte[size];random.nextBytes(b);StringBuilder s=new StringBuilder();for(byte x:b)s.append(String.format(Locale.ROOT,"%02X",x&255));return s.toString();}
+ synchronized String pair(){code=hex(6);codeUntil=SystemClock.elapsedRealtime()+600000;failures=0;blockedUntil=0;token="";return code;}
+ synchronized void revoke(){code="";token="";codeUntil=0;tokenUntil=0;}
+ private static boolean equal(String a,String b){return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8),b.getBytes(StandardCharsets.UTF_8));}
+ private synchronized String login(String provided){
+  long now=SystemClock.elapsedRealtime();
+  if(now<blockedUntil||code.isEmpty()||now>codeUntil)return "";
+  if(!equal(code,provided.toUpperCase(Locale.ROOT))){if(++failures>=5){blockedUntil=now+300000;failures=0;}return "";}
+  code="";token=hex(32);tokenUntil=now+1800000;tokenMax=now+28800000;return token;
+ }
+ private synchronized boolean authorized(String auth){long now=SystemClock.elapsedRealtime();if(token.isEmpty()||now>tokenUntil||now>tokenMax||auth==null||!equal("Bearer "+token,auth))return false;tokenUntil=Math.min(tokenMax,now+1800000);return true;}
+ static String revision(String raw){try{return android.util.Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);}catch(Exception e){throw new IllegalStateException(e);}}
+ private Response secure(Response res){res.addHeader("Cache-Control","no-store");res.addHeader("X-Content-Type-Options","nosniff");res.addHeader("X-Frame-Options","DENY");res.addHeader("Referrer-Policy","no-referrer");res.addHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");res.closeConnection(true);return res;}
+ private Response json(Response.Status status,JSONObject o){return secure(newFixedLengthResponse(status,"application/json; charset=utf-8",o.toString()));}
+ private Response error(Response.Status status,String msg){try{return json(status,new JSONObject().put("error",msg));}catch(JSONException e){return secure(newFixedLengthResponse(status,"text/plain",msg));}}
+ private JSONObject body(IHTTPSession session)throws Exception{
+  String h=session.getHeaders().get("content-length");
+  if(h==null||session.getHeaders().containsKey("transfer-encoding"))throw new IOException("Content-Length diperlukan.");
+  int len=Integer.parseInt(h);if(len<2||len>MAX+4096)throw new IOException("Saiz data tidak sah.");
+  String type=session.getHeaders().get("content-type");if(type==null||!type.toLowerCase(Locale.ROOT).startsWith("application/json"))throw new IOException("JSON diperlukan.");
+  Map<String,String> parts=new HashMap<>();session.parseBody(parts);
+  return new JSONObject(parts.get("postData"));
+ }
+ private Response asset(String path,String mime)throws IOException {
+  try(InputStream in=context.getAssets().open(path)){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buffer=new byte[4096];int n;while((n=in.read(buffer))!=-1)out.write(buffer,0,n);byte[] b=out.toByteArray();return secure(newFixedLengthResponse(Response.Status.OK,mime,new ByteArrayInputStream(b),b.length));}
+ }
+ private Response adminPage()throws IOException {
+  String h;
+  try(InputStream in=context.getAssets().open("admin.html")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);h=new String(out.toByteArray(),StandardCharsets.UTF_8);}
+  h=h.replace("admin-v5.js","lan-admin.js").replace("Kembali ke dashboard ›","Panel LAN").replace("href=\"index.html\"","href=\"admin.html\"");
+  return secure(newFixedLengthResponse(Response.Status.OK,"text/html; charset=utf-8",h));
+ }
+ @Override public Response serve(IHTTPSession s){
+  try{
+   String host=s.getHeaders().get("host");
+   if(!((address+":"+PORT).equals(host)))return error(Response.Status.FORBIDDEN,"Hos tidak sah.");
+   InetAddress remote=InetAddress.getByName(s.getRemoteIpAddress());
+   if(!(remote instanceof Inet4Address)||!remote.isSiteLocalAddress())return error(Response.Status.FORBIDDEN,"Akses rangkaian tempatan sahaja.");
+   String path=s.getUri();Method m=s.getMethod();
+   if(m==Method.GET){
+    if(path.equals("/")||path.equals("/index.html")||path.equals("/admin.html"))return adminPage();
+    if(path.equals("/admin-v4.css"))return asset("admin-v4.css","text/css; charset=utf-8");
+    if(path.equals("/store-v2.js"))return asset("store-v2.js","application/javascript; charset=utf-8");
+    if(path.equals("/lan-admin.js"))return asset("lan-admin.js","application/javascript; charset=utf-8");
+    if(path.equals("/logo.webp"))return asset("logo.webp","image/webp");
+   }
+   if(m==Method.POST&&!url().equals(s.getHeaders().get("origin")))return error(Response.Status.FORBIDDEN,"Origin tidak sah.");
+   if(path.equals("/api/pair")&&m==Method.POST){
+    String t=login(body(s).optString("code","").trim());
+    return t.isEmpty()?error(Response.Status.UNAUTHORIZED,"Kod salah, tamat tempoh atau disekat. Jana kod baharu pada TV."):json(Response.Status.OK,new JSONObject().put("token",t));
+   }
+   if(!authorized(s.getHeaders().get("authorization")))return error(Response.Status.UNAUTHORIZED,"Sesi tamat. Jana kod pada TV.");
+   if(path.equals("/api/data")&&m==Method.GET){String raw=backend.data();return json(Response.Status.OK,new JSONObject().put("revision",revision(raw)).put("data",new JSONObject(raw)));}
+   if(path.equals("/api/data")&&m==Method.POST){JSONObject b=body(s);String raw=b.getJSONObject("data").toString();if(!validData(raw))return error(Response.Status.BAD_REQUEST,"Data tidak sah.");if(!backend.save(b.getString("revision"),raw))return error(Response.Status.CONFLICT,"Data telah berubah. Muat semula sebelum menyimpan.");return json(Response.Status.OK,new JSONObject().put("ok",true));}
+   if(path.equals("/api/refresh")&&m==Method.POST){backend.refresh();return json(Response.Status.OK,new JSONObject().put("ok",true));}
+   if(path.equals("/api/logout")&&m==Method.POST){synchronized(this){token="";}return json(Response.Status.OK,new JSONObject().put("ok",true));}
+   return error(Response.Status.NOT_FOUND,"Tidak dijumpai.");
+  }catch(Exception e){return error(Response.Status.BAD_REQUEST,"Permintaan tidak sah.");}
+ }
+ static boolean validData(String raw){
+  if(raw==null||raw.length()>MAX||raw.getBytes(StandardCharsets.UTF_8).length>MAX)return false;
+  try{
+   JSONObject d=new JSONObject(raw);JSONArray people=d.getJSONArray("wardens");JSONObject duty=d.getJSONObject("duty");if(people.length()>2000)return false;
+   Set<String> ids=new HashSet<>(),names=new HashSet<>();
+   for(int i=0;i<people.length();i++){JSONObject w=people.getJSONObject(i);Object id=w.get("id"),name=w.get("name");if(!(id instanceof String)||!(name instanceof String))return false;String a=(String)id,b=(String)name;if(a.isEmpty()||a.length()>150||b.trim().isEmpty()||b.length()>150||!ids.add(a)||!names.add(b.trim().toLowerCase(Locale.ROOT)))return false;}
+   java.text.SimpleDateFormat f=new java.text.SimpleDateFormat("yyyy-MM-dd",Locale.ROOT);f.setLenient(false);
+   Iterator<String> it=duty.keys();while(it.hasNext()){String day=it.next();if(!day.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")||!f.format(f.parse(day)).equals(day))return false;JSONArray a=duty.getJSONArray(day);if(a.length()>30)return false;Set<String> seen=new HashSet<>();for(int i=0;i<a.length();i++){Object id=a.get(i);if(!(id instanceof String)||!ids.contains(id)||!seen.add((String)id))return false;}}
+   return true;
+  }catch(Exception e){return false;}
+ }
+}

@@ -18,6 +18,9 @@ import java.util.concurrent.*;
 public class MainActivity extends Activity {
  private WebView web;
  private Db db;
+ private volatile LanServer lan;
+ private final Handler mainHandler=new Handler(Looper.getMainLooper());
+ private final Runnable networkCheck=new Runnable(){public void run(){LanServer s=lan;if(s!=null&&!s.url().equals("http://"+LanServer.localIp(MainActivity.this)+":"+LanServer.PORT))stopLan();mainHandler.postDelayed(this,10000);}};
  private final ExecutorService worker=Executors.newSingleThreadExecutor();
  private final Map<String,Long> prayerAttempts=new HashMap<>();
  private volatile boolean unlocked=false;
@@ -29,21 +32,37 @@ public class MainActivity extends Activity {
   @Override public void onCreate(SQLiteDatabase d){d.execSQL("CREATE TABLE kv (k TEXT PRIMARY KEY,v TEXT NOT NULL)");}
   @Override public void onUpgrade(SQLiteDatabase d,int oldVersion,int newVersion){}
   synchronized String get(String k){try(Cursor c=getReadableDatabase().rawQuery("SELECT v FROM kv WHERE k=?",new String[]{k})){return c.moveToFirst()?c.getString(0):"";}}
+  synchronized String data(){String v=get("data");return v.isEmpty()?"{\"wardens\":[],\"duty\":{}}":v;}
+  synchronized boolean save(String expected,String raw,boolean revision){String current=data();if(!LanServer.validData(raw)||!(revision?LanServer.revision(current):current).equals(expected))return false;put("data",raw);return true;}
   synchronized void put(String k,String v){ContentValues x=new ContentValues();x.put("k",k);x.put("v",v);getWritableDatabase().insertWithOnConflict("kv",null,x,SQLiteDatabase.CONFLICT_REPLACE);}
  }
  @Override public void onCreate(Bundle b){super.onCreate(b);db=new Db(this);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);full();web=new WebView(this);setContentView(web);web.setBackgroundColor(0xff10251e);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);web.setWebChromeClient(new WebChromeClient());web.addJavascriptInterface(new Bridge(),"WardenNative");web.setWebViewClient(new WebViewClient(){
   @Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !allowed(r.getUrl().toString());}
   @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return !allowed(u);}
   @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap icon){if(u.endsWith("index.html"))unlocked=false;}
- });web.loadUrl(ROOT+"index.html");}
+ });web.loadUrl(ROOT+"index.html");mainHandler.postDelayed(networkCheck,10000);}
+ private synchronized String startLan(){
+  String ip=LanServer.localIp(this);if(ip.isEmpty())return "Tiada Wi-Fi/Ethernet dengan IP IPv4 persendirian.";
+  if(lan!=null&&lan.url().equals("http://"+ip+":"+LanServer.PORT))return lan.url();
+  stopLan();try{LanServer s=new LanServer(this,ip,new LanServer.Backend(){
+   public String data(){return db.data();}
+   public boolean save(String revision,String raw){boolean ok=db.save(revision,raw,true);if(ok)refresh();return ok;}
+   public void refresh(){runOnUiThread(()->{String u=web.getUrl();if(u!=null&&u.equals(ROOT+"index.html"))web.evaluateJavascript("sync()",null);});}
+  });s.start(5000,false);lan=s;return s.url();}catch(IOException e){return "Server gagal: "+e.getMessage();}
+ }
+ private synchronized void stopLan(){if(lan!=null){lan.revoke();lan.stop();lan=null;}}
  private boolean allowed(String u){return u.equals(ROOT+"index.html")||u.equals(ROOT+"admin.html");}
  private static String digest(String salt,String pin){try{return android.util.Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest((salt+":"+pin).getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);}catch(Exception e){throw new IllegalStateException(e);}}
  private class Bridge{
-  @JavascriptInterface public String readData(){String v=db.get("data");return v.isEmpty()?"{\"wardens\":[],\"duty\":{}}":v;}
+  @JavascriptInterface public String readData(){return db.data();}
   @JavascriptInterface public synchronized boolean hasPin(){return !db.get("pin").isEmpty();}
   @JavascriptInterface public synchronized boolean unlock(String pin){if(pin==null||!pin.matches("[0-9]{4,12}")||System.currentTimeMillis()<blockedUntil)return false;String saved=db.get("pin");if(saved.isEmpty()){byte[] random=new byte[24];new SecureRandom().nextBytes(random);String salt=android.util.Base64.encodeToString(random,android.util.Base64.NO_WRAP);db.put("pin",salt+":"+digest(salt,pin));unlocked=true;return true;}String[] p=saved.split(":",2);boolean ok=p.length==2&&MessageDigest.isEqual(p[1].getBytes(StandardCharsets.UTF_8),digest(p[0],pin).getBytes(StandardCharsets.UTF_8));if(ok){failures=0;unlocked=true;}else{unlocked=false;if(++failures>=5){blockedUntil=System.currentTimeMillis()+300000;failures=0;}}return ok;}
   @JavascriptInterface public void lock(){unlocked=false;}
-  @JavascriptInterface public boolean writeData(String raw){if(!unlocked||raw==null||raw.length()>2000000)return false;try{JSONObject obj=new JSONObject(raw);if(obj.optJSONArray("wardens")==null||obj.optJSONObject("duty")==null)return false;db.put("data",raw);return true;}catch(Exception e){return false;}}
+  @JavascriptInterface public boolean writeDataIfCurrent(String raw,String expected){return unlocked&&db.save(expected,raw,false);}
+  @JavascriptInterface public String lanAddress(){LanServer s=lan;return s==null?"":s.url();}
+  @JavascriptInterface public String lanStart(){return unlocked?startLan():"Log masuk dahulu.";}
+  @JavascriptInterface public String lanPair(){LanServer s=lan;return unlocked&&s!=null?s.pair():"";}
+  @JavascriptInterface public void lanStop(){if(unlocked)stopLan();}
   @JavascriptInterface public String prayer(String month){if(month==null||!month.matches("[0-9]{4}-[0-9]{2}"))return "";String raw=db.get("prayer-"+month);synchronized(prayerAttempts){long now=System.currentTimeMillis(),last=prayerAttempts.containsKey(month)?prayerAttempts.get(month):0;if(now-last>(raw.isEmpty()?300000:21600000)){prayerAttempts.put(month,now);worker.execute(()->fetchPrayer(month));}}return raw;}
   @JavascriptInterface public void exportData(){if(!unlocked)return;runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"warden-madjiwa.json");try{startActivityForResult(i,91);}catch(ActivityNotFoundException e){toast("Pemilih fail tidak tersedia pada TV ini.");}});}
   @JavascriptInterface public void importData(){if(!unlocked)return;runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("*/*");i.addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(i,92);}catch(ActivityNotFoundException e){toast("Pemilih fail tidak tersedia pada TV ini.");}});}
@@ -54,5 +73,5 @@ public class MainActivity extends Activity {
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null||!unlocked)return;Uri uri=data.getData();try{if(request==91){try(OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)throw new IOException();out.write(new Bridge().readData().getBytes(StandardCharsets.UTF_8));}toast("Data dieksport.");}else if(request==92){String raw;try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();raw=read(in,2000000);}web.evaluateJavascript("window.receiveImport("+JSONObject.quote(raw)+")",null);}}catch(Exception e){toast("Operasi fail gagal.");}}
  @Override public void onBackPressed(){String url=web.getUrl();if(url!=null&&url.endsWith("admin.html"))web.loadUrl(ROOT+"index.html");else web.loadUrl(ROOT+"admin.html");}
  @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)full();}
- @Override protected void onDestroy(){worker.shutdownNow();web.destroy();super.onDestroy();}
+ @Override protected void onDestroy(){mainHandler.removeCallbacks(networkCheck);stopLan();worker.shutdownNow();web.destroy();super.onDestroy();}
 }
