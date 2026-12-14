@@ -48,3 +48,18 @@ footer{display:flex;align-items:center;justify-content:space-between;gap:1vw;fle
 .admin-link{color:var(--muted);text-decoration:none;border:1px solid var(--border);border-radius:4px;padding:.38vh .65vw;font-weight:550}
 .admin-link span{color:var(--cyan)}.admin-link:hover{border-color:var(--cyan);color:var(--text)}.admin-link:focus{outline:3px solid var(--cyan);outline-offset:3px}
 @media(max-aspect-ratio:1/1){body{overflow:auto}.screen{height:auto;min-height:100vh;padding:4vw;gap:4vw}.masthead{flex-wrap:wrap;padding-bottom:4vw;gap:4vw}.brand img{width:16vw;height:16vw;border-radius:4px}.department,.section-head{font-size:2.5vw}h1{font-size:4.25vw}.motto,.zone{font-size:2.8vw}.clock{width:100%;border-left:0;border-top:1px solid var(--border);padding:3vw 0 0;text-align:left}.clock-label{font-size:2.6vw;justify-content:flex-start}.clock-label span{font-size:2.2vw}#clock{font-size:10vw}#date{font-size:3.5vw}main{display:flex;flex-direction:column;gap:4vw}.duty,.prayer{padding:5vw;border-radius:8px;min-height:65vw}.live-label{gap:1.4vw}.live-label i{width:1.5vw;height:1.5vw}#duty-count{font-size:2.5vw;padding:1vw 2vw}h2,.prayer h2{font-size:8vw}.wardens{font-size:5vw;min-height:22vw}.person,.wardens.single .person,.wardens.dense .person{font-size:5vw;grid-template-columns:7vw 1fr;gap:2vw;padding:3vw 0}.person .initial{font-size:3vw}.wardens .person.long,.wardens .person.very-long{font-size:4vw}.note,#next{font-size:3vw}.row{font-size:4.5vw;padding:3vw 2vw}.row strong{font-size:5vw}.row.active{padding-left:calc(2vw - 3px)}#next{padding:2.5vw;margin-top:3vw}footer{font-size:2.4vw;flex-wrap:wrap}.footer-tools{gap:3vw}.admin-link{padding:1vw 2vw}}
+
+.duty .note{margin-top:.8vh;padding-top:.7vh;border-top:0;font-size:.95vw}
+.tomorrow{display:flex;align-items:center;gap:1vw;flex:none;margin-top:1.25vh;padding:1.15vh 1vw;min-height:9.5vh;background:#14263c;border:1px solid #30465e;border-left:3px solid #57d6e7;border-radius:4px}
+.tomorrow-icon{display:grid;place-items:center;flex:none;width:2.6vw;height:2.6vw;color:#57d6e7;background:#19394a;border-radius:4px}
+.tomorrow-icon svg{width:1.5vw;height:1.5vw}
+.tomorrow-content{flex:1;min-width:0}
+.tomorrow-head{display:flex;align-items:center;justify-content:space-between;gap:.75vw;font-size:.86vw;letter-spacing:.09em;color:#9db1c8;font-weight:650}
+#tomorrow-date{color:#9db1c8;font-size:.82vw;letter-spacing:0;white-space:nowrap}
+#tomorrow-names{font-size:1.32vw;color:#eef4fc;font-weight:650;line-height:1.23;margin-top:.45vh;overflow-wrap:anywhere}
+#tomorrow-names.empty{font-size:1.15vw;color:#9db1c8;font-weight:450}
+#tomorrow-names.long{font-size:1.08vw}
+#tomorrow-page{color:#9db1c8;font-size:.8vw;flex:none}
+.wardens.dense .person{padding:1vh .6vw;font-size:2.2vw}
+.wardens.dense .person.very-long{font-size:1.65vw}
+@media(max-aspect-ratio:1/1){.duty .note{font-size:2.7vw;margin-top:2vw}.tomorrow{margin-top:3vw;padding:3vw;gap:2vw;min-height:0}.tomorrow-icon{width:7vw;height:7vw}.tomorrow-icon svg{width:4vw;height:4vw}.tomorrow-head{font-size:2.3vw;gap:2vw}#tomorrow-date{font-size:2.2vw}#tomorrow-names{font-size:3.6vw}#tomorrow-names.empty,#tomorrow-names.long{font-size:3vw}#tomorrow-page{font-size:2.3vw}.wardens.dense .person{font-size:5vw;padding:3vw 0}.wardens.dense .person.very-long{font-size:4vw}}
