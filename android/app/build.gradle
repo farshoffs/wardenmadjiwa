@@ -2,11 +2,12 @@ plugins { id 'com.android.application' }
 android {
     namespace 'my.edu.smssmj.warden'
     compileSdk 35
+    sourceSets { main { assets.srcDirs = ['../../docs'] } }
     defaultConfig {
         applicationId 'my.edu.smssmj.warden'
         minSdk 23
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode 2
+        versionName '2.0'
     }
 }

@@ -1,17 +1,18 @@
-# Warden Madjiwa
-Dashboard Android TV untuk SM Sains Sultan Mohamad Jiwa. Paparan 16:9, jam/tarikh Malaysia, senarai warden hari ini (lebih daripada seorang disokong), waktu solat e-Solat JAKIM KDH02, kemas kini setiap 20 saat dan cache tempatan untuk tarikh semasa. Panel pentadbir mengurus nama dan jadual tarikh.
+# Warden Madjiwa v2.0 — standalone
+Android TV untuk SM Sains Sultan Mohamad Jiwa. Tiada PHP, web server, akaun cloud atau database luaran. UI HTML/CSS/JS dibundel dalam APK; SQLite dalaman TV menyimpan nama, jadual, PIN dan cache waktu solat. Web preview menggunakan UI yang sama dengan localStorage berasingan.
 
-## Deploy
-1. Hos folder **server/** sahaja pada pelayan HTTPS dengan PHP 8.1+, PDO SQLite dan akses HTTPS keluar ke e-solat.gov.my (allow_url_fopen).
-2. Sediakan direktori peribadi yang boleh ditulis oleh proses PHP di luar document root, contoh /var/lib/wardenmadjiwa. Tetapkan environment WARDEN_DB=/var/lib/wardenmadjiwa/data.sqlite. Jangan letakkan database dalam folder public.
-3. Tetapkan WARDEN_PASSWORD_HASH kepada hash daripada PHP password_hash($password, PASSWORD_DEFAULT). Jana secara tempatan menggunakan PHP interaktif; jangan commit password atau hash ke GitHub. Pastikan pemboleh ubah ini disampaikan kepada PHP-FPM/Apache.
-4. Buka index.html untuk dashboard dan admin.html untuk log masuk. Tambah nama warden, pilih tarikh, tandakan nama dan simpan. Jadual boleh dikosongkan dengan membuang semua tanda. Padam warden turut memadam semua tugasnya.
-5. Hadkan akses dashboard ke rangkaian sekolah atau gunakan kawalan akses rangkaian yang sesuai; nama warden hari ini ialah data yang dipaparkan oleh API tanpa log masuk. Admin memerlukan HTTPS, sesi dan CSRF. Sandarkan SQLite secara berkala.
+## Preview web
+GitHub Pages: https://farshoffs.github.io/wardenmadjiwa/
+Jika belum aktif: Settings → Pages → Deploy from a branch → main → /docs → Save.
+Atau clone/download repo dan jalankan `python -m http.server 8080 --directory docs`, buka http://localhost:8080.
+Klik Admin dan Isi contoh preview untuk melihat contoh tiga warden hari ini. Preview tidak menyegerakkan data dengan TV. Eksport JSON daripada browser dan import pada TV jika pemilih fail Android tersedia.
 
 ## Android TV
-Buka tab Actions > Build Android TV APK > Run workflow atau gunakan build daripada push. Muat turun artifact WardenMadjiwa-AndroidTV, ekstrak app-debug.apk dan sideload ke TV. Pada pelancaran pertama masukkan URL HTTPS penuh bagi index.html di server anda. Tekan BACK pada remote untuk mengubah URL. APK debug ialah untuk ujian/sideload, bukan keluaran Play Store.
+Actions → Build Android TV APK → pilih run yang berjaya → artifact WardenMadjiwa-AndroidTV. Ekstrak APK dan pasang. Tiada URL diminta. Tekan BACK pada remote atau pilih Admin untuk membuka panel pentadbir; cipta PIN 4–12 digit pada penggunaan pertama. Tambah nama, pilih tarikh, tandakan seorang atau lebih, simpan. BACK kembali ke dashboard. Data kekal apabila app ditutup atau dikemas kini dengan tandatangan sama, tetapi uninstall/clear data akan memadamnya. Sandarkan JSON.
+APK debug untuk sideload, bukan Play Store. Tiada penyegerakan antara peranti. Admin di TV, bukan panel remote melalui telefon.
 
-Alternatif: buka android/ dalam Android Studio dan build APK debug. Java 17, Gradle 8.9, AGP 8.7.3, Android SDK 35.
+## Waktu solat
+JAKIM e-Solat KDH02; Android mengambil data bulan semasa terus melalui HTTPS dan menyimpan cache dalam SQLite. Jadual dan jam berfungsi tanpa internet; waktu solat hanya muncul jika data tarikh semasa tersedia dalam cache atau berjaya diambil. Web preview cuba fetch terus; CORS mungkin menyekat, lalu memaparkan — tanpa mereka angka. Sahkan zon sebelum penggunaan rasmi. Android TV fizikal belum diuji.
 
-## Nota
-GitHub Pages tidak menjalankan PHP. Perlu hosting PHP berasingan; repo menyimpan kod sahaja. Tiada nama sebenar atau kata laluan dimasukkan. Waktu solat akan menunjukkan tanda — jika JAKIM belum boleh dicapai dan tiada cache hari berkenaan. Zon KDH02 digunakan sebagai andaian untuk Kuala Muda; sahkan dengan pihak sekolah sebelum penggunaan rasmi. Aplikasi belum diuji pada TV fizikal.
+## Build
+Android Studio / Java 17 / Gradle 8.9 / SDK 35. Folder docs juga menjadi sumber aset Android; perubahan UI satu tempat. 
