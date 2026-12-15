@@ -36,3 +36,6 @@ Buka https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=year&zo
 
 ## QR Admin LAN (v3.4)
 Klik ikon gear atau BACK dari dashboard TV. Masukkan/cipta PIN tempatan, pilih Papar QR; server LAN dimulakan automatik pada IP Wi-Fi/Ethernet persendirian. Imbas QR dan buka pautan pada telefon dalam rangkaian sama; browser menukar kod sekali guna kepada sesi admin secara automatik. Kod QR mengandungi URL dengan kod sambungan dalam fragment, bukan PIN; fragment dibuang daripada address bar sebelum pairing. Kod tamat 10 minit dan hanya boleh digunakan sekali. Jana QR baharu membatalkan sesi LAN sebelumnya. Tutup dialog untuk kembali ke dashboard; server kekal aktif sehingga dimatikan/app ditutup/IP berubah. Admin pada TV masih tersedia. QR dijana secara offline dengan ZXing. GitHub Pages tidak boleh menjana QR sebenar TV; ikon membuka admin preview biasa. HTTP LAN tidak disulitkan, jangan port-forward atau gunakan Wi-Fi awam.
+
+## Pembetulan takwim v3.4.1
+Import menerima nama bulan Melayu dan Inggeris termasuk Mac, Mei, Ogos, Okt dan Dis. Untuk TV v3.4 tanpa pemasangan semula, gunakan https://farshoffs.github.io/wardenmadjiwa/takwim-converter.html untuk menukar tarikh kepada ISO; kemudian import JSON hasil penukaran. Data diproses secara tempatan pada browser.

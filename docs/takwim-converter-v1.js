@@ -1,0 +1,4 @@
+'use strict';
+const file=document.getElementById('file'),status=document.getElementById('status'),save=document.getElementById('save');let result=null,sequence=0;
+file.onchange=async()=>{const seq=++sequence;result=null;save.disabled=true;try{const f=file.files[0];if(!f){status.textContent='Belum memilih fail.';return;}if(f.size>1800000)throw Error('Fail terlalu besar.');const d=Takwim.normalize(JSON.parse((await f.text()).replace(/^\uFEFF/,'')));if(seq!==sequence)return;result=d;const rows=d.prayerTime;status.textContent='Sah: '+rows.length+' rekod KDH02\n'+rows[0].date+' hingga '+rows[rows.length-1].date;save.disabled=false;}catch(e){if(seq===sequence)status.textContent='Ralat: '+e.message;}};
+save.onclick=()=>{if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='takwim-KDH02-serasi.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);};
