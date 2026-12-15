@@ -16,6 +16,8 @@ final class LanServer extends NanoHTTPD {
   String data();
   boolean save(String revision,String raw);
   void refresh();
+  String slides();
+  boolean saveSlides(String revision,String raw);
  }
  private final Context context;
  private final Backend backend;
@@ -77,7 +79,7 @@ final class LanServer extends NanoHTTPD {
  private Response adminPage()throws IOException {
   String h;
   try(InputStream in=context.getAssets().open("admin.html")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);h=new String(out.toByteArray(),StandardCharsets.UTF_8);}
-  h=h.replace("admin-v5.js","lan-admin.js").replace("Kembali ke dashboard ›","Panel LAN").replace("href=\"index.html\"","href=\"admin.html\"");
+  h=h.replace("admin-v6.js","lan-admin-v2.js").replace("Kembali ke dashboard ›","Panel LAN").replace("href=\"index.html\"","href=\"admin.html\"");
   return secure(newFixedLengthResponse(Response.Status.OK,"text/html; charset=utf-8",h));
  }
  @Override public Response serve(IHTTPSession s){
@@ -89,9 +91,11 @@ final class LanServer extends NanoHTTPD {
    String path=s.getUri();Method m=s.getMethod();
    if(m==Method.GET){
     if(path.equals("/")||path.equals("/index.html")||path.equals("/admin.html"))return adminPage();
-    if(path.equals("/admin-v4.css"))return asset("admin-v4.css","text/css; charset=utf-8");
+    if(path.equals("/admin-v6.css"))return asset("admin-v6.css","text/css; charset=utf-8");
     if(path.equals("/store-v2.js"))return asset("store-v2.js","application/javascript; charset=utf-8");
-    if(path.equals("/lan-admin.js"))return asset("lan-admin.js","application/javascript; charset=utf-8");
+    if(path.equals("/lan-admin-v2.js"))return asset("lan-admin-v2.js","application/javascript; charset=utf-8");
+    if(path.equals("/slides-v1.js"))return asset("slides-v1.js","application/javascript; charset=utf-8");
+    if(path.equals("/slides-admin-v1.js"))return asset("slides-admin-v1.js","application/javascript; charset=utf-8");
     if(path.equals("/logo.webp"))return asset("logo.webp","image/webp");
    }
    if(m==Method.POST&&!url().equals(s.getHeaders().get("origin")))return error(Response.Status.FORBIDDEN,"Origin tidak sah.");
@@ -102,6 +106,8 @@ final class LanServer extends NanoHTTPD {
    if(!authorized(s.getHeaders().get("authorization")))return error(Response.Status.UNAUTHORIZED,"Sesi tamat. Jana kod pada TV.");
    if(path.equals("/api/data")&&m==Method.GET){String raw=backend.data();return json(Response.Status.OK,new JSONObject().put("revision",revision(raw)).put("data",new JSONObject(raw)));}
    if(path.equals("/api/data")&&m==Method.POST){JSONObject b=body(s);String raw=b.getJSONObject("data").toString();if(!validData(raw))return error(Response.Status.BAD_REQUEST,"Data tidak sah.");if(!backend.save(b.getString("revision"),raw))return error(Response.Status.CONFLICT,"Data telah berubah. Muat semula sebelum menyimpan.");return json(Response.Status.OK,new JSONObject().put("ok",true));}
+   if(path.equals("/api/slides")&&m==Method.GET){String raw=backend.slides();return json(Response.Status.OK,new JSONObject().put("revision",revision(raw)).put("data",new JSONObject(raw)));}
+   if(path.equals("/api/slides")&&m==Method.POST){JSONObject b=body(s);String raw=b.getJSONObject("data").toString();if(!SlideData.valid(raw))return error(Response.Status.BAD_REQUEST,"Tetapan gambar tidak sah.");if(!backend.saveSlides(b.getString("revision"),raw))return error(Response.Status.CONFLICT,"Slideshow berubah. Muat semula.");return json(Response.Status.OK,new JSONObject().put("ok",true));}
    if(path.equals("/api/refresh")&&m==Method.POST){backend.refresh();return json(Response.Status.OK,new JSONObject().put("ok",true));}
    if(path.equals("/api/logout")&&m==Method.POST){synchronized(this){token="";}return json(Response.Status.OK,new JSONObject().put("ok",true));}
    return error(Response.Status.NOT_FOUND,"Tidak dijumpai.");
