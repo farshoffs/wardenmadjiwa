@@ -81,7 +81,7 @@ final class LanServer extends NanoHTTPD {
  private Response adminPage()throws IOException {
   String h;
   try(InputStream in=context.getAssets().open("admin.html")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);h=new String(out.toByteArray(),StandardCharsets.UTF_8);}
-  h=h.replace("admin-v7.js","lan-admin-v3.js").replace("Kembali ke dashboard ›","Panel LAN").replace("href=\"index.html\"","href=\"admin.html\"");
+  h=h.replace("admin-v7.js","lan-admin-v4.js").replace("Kembali ke dashboard ›","Panel LAN").replace("href=\"index.html\"","href=\"admin.html\"");
   return secure(newFixedLengthResponse(Response.Status.OK,"text/html; charset=utf-8",h));
  }
  @Override public Response serve(IHTTPSession s){
@@ -95,7 +95,7 @@ final class LanServer extends NanoHTTPD {
     if(path.equals("/")||path.equals("/index.html")||path.equals("/admin.html"))return adminPage();
     if(path.equals("/admin-v6.css"))return asset("admin-v6.css","text/css; charset=utf-8");
     if(path.equals("/store-v2.js"))return asset("store-v2.js","application/javascript; charset=utf-8");
-    if(path.equals("/lan-admin-v3.js"))return asset("lan-admin-v3.js","application/javascript; charset=utf-8");
+    if(path.equals("/lan-admin-v4.js"))return asset("lan-admin-v4.js","application/javascript; charset=utf-8");
     if(path.equals("/takwim-v1.js"))return asset("takwim-v1.js","application/javascript; charset=utf-8");
     if(path.equals("/takwim-admin-v1.js"))return asset("takwim-admin-v1.js","application/javascript; charset=utf-8");
     if(path.equals("/slides-v1.js"))return asset("slides-v1.js","application/javascript; charset=utf-8");

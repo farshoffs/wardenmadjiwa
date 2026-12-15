@@ -44,6 +44,50 @@ public class MainActivity extends Activity {
   @Override public boolean shouldOverrideUrlLoading(WebView v,String u){return !allowed(u);}
   @Override public void onPageStarted(WebView v,String u,android.graphics.Bitmap icon){if(u.endsWith("index.html"))unlocked=false;}
  });web.loadUrl(ROOT+"index.html");mainHandler.postDelayed(networkCheck,10000);}
+ private AlertDialog settingsDialog;
+ private int dp(float value){return Math.round(value*getResources().getDisplayMetrics().density);}
+ private void showSettings(){
+  if(isFinishing()||(settingsDialog!=null&&settingsDialog.isShowing()))return;
+  boolean setup=db.get("pin").isEmpty();
+  android.widget.LinearLayout box=new android.widget.LinearLayout(this);
+  box.setOrientation(android.widget.LinearLayout.VERTICAL);box.setPadding(dp(24),dp(10),dp(24),dp(8));
+  android.widget.TextView hint=new android.widget.TextView(this);
+  hint.setText(setup?"Cipta PIN pentadbir 4–12 digit. Selepas itu imbas QR dengan telefon pada Wi-Fi yang sama.":"Masukkan PIN pentadbir untuk membuka QR sambungan LAN. Gunakan Wi-Fi sekolah yang dipercayai.");
+  hint.setTextSize(15);box.addView(hint);
+  android.widget.EditText pin=new android.widget.EditText(this);
+  pin.setHint("PIN pentadbir");pin.setSingleLine(true);pin.setInputType(android.text.InputType.TYPE_CLASS_NUMBER|android.text.InputType.TYPE_NUMBER_VARIATION_PASSWORD);pin.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(12)});box.addView(pin);
+  AlertDialog d=new AlertDialog.Builder(this).setTitle("Tetapan pentadbir").setView(box)
+   .setNegativeButton("Batal",null).setNeutralButton("Admin pada TV",(dialog,which)->web.loadUrl(ROOT+"admin.html"))
+   .setPositiveButton(setup?"Cipta PIN & QR":"Papar QR",null).create();
+  settingsDialog=d;
+  d.setOnShowListener(dialog->{d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+   String value=pin.getText().toString();
+   if(!new Bridge().unlock(value)){pin.setError("PIN tidak sah, salah atau disekat sementara.");return;}
+   unlocked=false;pin.setText("");d.dismiss();showLanQr();
+  });pin.requestFocus();});
+  d.show();
+ }
+ private void showLanQr(){
+  String address=startLan();LanServer s=lan;
+  if(s==null||!address.equals(s.url())){new AlertDialog.Builder(this).setTitle("Sambungan LAN").setMessage(address).setPositiveButton("OK",null).setNeutralButton("Admin pada TV",(d,w)->web.loadUrl(ROOT+"admin.html")).show();return;}
+  String code=s.pair(),url=address+"/admin.html#pair="+code;
+  try{
+   java.util.Map<com.google.zxing.EncodeHintType,Object> hints=new java.util.EnumMap<>(com.google.zxing.EncodeHintType.class);
+   hints.put(com.google.zxing.EncodeHintType.MARGIN,4);
+   hints.put(com.google.zxing.EncodeHintType.ERROR_CORRECTION,com.google.zxing.qrcode.decoder.ErrorCorrectionLevel.M);
+   int size=420;com.google.zxing.common.BitMatrix matrix=new com.google.zxing.qrcode.QRCodeWriter().encode(url,com.google.zxing.BarcodeFormat.QR_CODE,size,size,hints);
+   int[] pixels=new int[size*size];for(int y=0;y<size;y++)for(int x=0;x<size;x++)pixels[y*size+x]=matrix.get(x,y)?0xff000000:0xffffffff;
+   android.graphics.Bitmap bitmap=android.graphics.Bitmap.createBitmap(pixels,size,size,android.graphics.Bitmap.Config.ARGB_8888);
+   android.widget.LinearLayout box=new android.widget.LinearLayout(this);box.setOrientation(android.widget.LinearLayout.VERTICAL);box.setGravity(Gravity.CENTER_HORIZONTAL);box.setPadding(dp(20),dp(4),dp(20),dp(4));
+   android.widget.TextView text=new android.widget.TextView(this);text.setText("Imbas QR menggunakan kamera telefon pada Wi-Fi yang sama. Buka pautan yang muncul untuk terus masuk ke Admin Panel.");text.setTextSize(15);text.setGravity(Gravity.CENTER);box.addView(text);
+   android.widget.ImageView image=new android.widget.ImageView(this);image.setImageBitmap(bitmap);image.setContentDescription("Kod QR sambungan pentadbir LAN");image.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+   int side=Math.min(dp(250),Math.max(dp(130),getResources().getDisplayMetrics().heightPixels/2));box.addView(image,new android.widget.LinearLayout.LayoutParams(side,side));
+   android.widget.TextView details=new android.widget.TextView(this);details.setGravity(Gravity.CENTER);details.setText(address+"/admin.html\nKod manual: "+code+"\nSekali guna • sah 10 minit • HTTP LAN");details.setTextSize(14);box.addView(details);
+   android.widget.ScrollView scroll=new android.widget.ScrollView(this);scroll.addView(box);
+   AlertDialog d=new AlertDialog.Builder(this).setTitle("Admin melalui telefon / laptop").setView(scroll).setPositiveButton("Tutup",null).setNeutralButton("Jana QR baharu",(a,b)->showLanQr()).setNegativeButton("Matikan LAN",(a,b)->{stopLan();toast("Server LAN dimatikan.");}).create();
+   settingsDialog=d;d.show();d.getButton(AlertDialog.BUTTON_POSITIVE).requestFocus();
+  }catch(Exception e){s.revoke();new AlertDialog.Builder(this).setTitle("QR tidak dapat dijana").setMessage("Buka Admin pada TV untuk menggunakan sambungan manual.").setPositiveButton("OK",null).show();}
+ }
  private synchronized String startLan(){
   String ip=LanServer.localIp(this);if(ip.isEmpty())return "Tiada Wi-Fi/Ethernet dengan IP IPv4 persendirian.";
   if(lan!=null&&lan.url().equals("http://"+ip+":"+LanServer.PORT))return lan.url();
@@ -69,6 +113,7 @@ public class MainActivity extends Activity {
   @JavascriptInterface public String readSlides(){return db.slides();}
   @JavascriptInterface public boolean writeSlides(String raw,String expected){return unlocked&&db.saveSlides(expected,raw,false);}
   @JavascriptInterface public void pickSlide(){if(!unlocked)return;runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(i,93);}catch(ActivityNotFoundException e){toast("Gunakan admin LAN untuk muat naik gambar.");}});}
+  @JavascriptInterface public void showSettings(){runOnUiThread(()->{if((ROOT+"index.html").equals(web.getUrl()))MainActivity.this.showSettings();});}
   @JavascriptInterface public String lanAddress(){LanServer s=lan;return s==null?"":s.url();}
   @JavascriptInterface public String lanStart(){return unlocked?startLan():"Log masuk dahulu.";}
   @JavascriptInterface public String lanPair(){LanServer s=lan;return unlocked&&s!=null?s.pair():"";}
@@ -84,7 +129,7 @@ public class MainActivity extends Activity {
  private static String read(InputStream in,int max)throws IOException{ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>max)throw new IOException("too large");out.write(buf,0,n);}return new String(out.toByteArray(),StandardCharsets.UTF_8);}
  private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
  @Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(result!=RESULT_OK||data==null||data.getData()==null||!unlocked)return;Uri uri=data.getData();if(request==94){try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();String raw=read(in,1800000);web.evaluateJavascript("window.receiveTakwim("+JSONObject.quote(raw)+")",null);}catch(Exception e){toast("Fail takwim tidak dapat dibaca.");}return;}if(request==95){try(OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)throw new IOException();out.write(db.takwim().getBytes(StandardCharsets.UTF_8));toast("Takwim dieksport.");}catch(Exception e){toast("Eksport takwim gagal.");}return;}if(request==93){worker.execute(()->{try{String src=SlideData.compress(getContentResolver(),uri);runOnUiThread(()->{if(unlocked&&web.getUrl()!=null&&web.getUrl().endsWith("admin.html"))web.evaluateJavascript("window.receiveSlide("+JSONObject.quote(src)+",\"Gambar TV\")",null);});}catch(Exception e){runOnUiThread(()->{if(unlocked)web.evaluateJavascript("window.slidePickError("+JSONObject.quote("Gambar tidak dapat dibuka. Gunakan admin LAN.")+")",null);});}});return;}try{if(request==91){try(OutputStream out=getContentResolver().openOutputStream(uri)){if(out==null)throw new IOException();out.write(new Bridge().readData().getBytes(StandardCharsets.UTF_8));}toast("Data dieksport.");}else if(request==92){String raw;try(InputStream in=getContentResolver().openInputStream(uri)){if(in==null)throw new IOException();raw=read(in,2000000);}web.evaluateJavascript("window.receiveImport("+JSONObject.quote(raw)+")",null);}}catch(Exception e){toast("Operasi fail gagal.");}}
- @Override public void onBackPressed(){String url=web.getUrl();if(url!=null&&url.endsWith("admin.html"))web.loadUrl(ROOT+"index.html");else web.loadUrl(ROOT+"admin.html");}
+ @Override public void onBackPressed(){String url=web.getUrl();if(url!=null&&url.endsWith("admin.html"))web.loadUrl(ROOT+"index.html");else showSettings();}
  @Override public void onWindowFocusChanged(boolean f){super.onWindowFocusChanged(f);if(f)full();}
  @Override protected void onDestroy(){mainHandler.removeCallbacks(networkCheck);stopLan();worker.shutdownNow();web.destroy();super.onDestroy();}
 }
