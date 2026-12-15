@@ -12,7 +12,7 @@ Actions → Build Android TV APK → pilih run yang berjaya → artifact WardenM
 APK debug untuk sideload, bukan Play Store. Admin boleh diakses melalui TV atau LAN. Semua peranti LAN menggunakan SQLite TV yang sama; GitHub Pages tetap preview berasingan.
 
 ## Waktu solat
-JAKIM e-Solat KDH02; Android mengambil data bulan semasa terus melalui HTTPS dan menyimpan cache dalam SQLite. Jadual dan jam berfungsi tanpa internet; waktu solat hanya muncul jika data tarikh semasa tersedia dalam cache atau berjaya diambil. Web preview cuba fetch terus; CORS mungkin menyekat, lalu memaparkan — tanpa mereka angka. Sahkan zon sebelum penggunaan rasmi. Android TV fizikal belum diuji.
+Versi 3.3 menggunakan import manual JSON JAKIM KDH02. Tiada auto-fetch. Waktu dan Hijri dibaca daripada takwim tersimpan dalam SQLite (preview localStorage), dengan data yang tiada dipaparkan sebagai tidak tersedia.
 
 ## Build
 Android Studio / Java 17 / Gradle 8.9 / SDK 35. Folder docs juga menjadi sumber aset Android; perubahan UI satu tempat. 
@@ -30,3 +30,6 @@ Dashboard minimal dengan gambar bulat. Admin tempatan, admin LAN dan preview web
 
 ## Design v3.2 — Royal Blue & Gold
 Dashboard tiga kolum seperti rujukan: slideshow berbingkai lengkung emas di kiri, senarai warden di tengah, waktu solat di kanan. Jam 12 jam, tarikh Hijri menggunakan data JAKIM jika tersedia. Syuruk dikekalkan; jika tiada gambar, lencana sekolah digunakan. Upload foto sekolah sendiri melalui admin LAN atau preview. Nama, masa dan gambar tidak dihardcode.
+
+## Takwim offline (v3.3)
+Buka https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&period=year&zone=KDH02 pada peranti berinternet. Simpan respons JSON ke fail, kemudian import di Pentadbir > Takwim Waktu Solat & Hijri. Format mesti mengandungi zone KDH02 dan prayerTime dengan date, hijri, fajr, syuruk, dhuhr, asr, maghrib, isha. Tarikh asal JAKIM DD-Mmm-YYYY ditukar ke ISO; waktu dan Hijri daripada fail sahaja. Import bulanan atau tahunan boleh digabungkan; tarikh bertindih diganti, maksimum 3,660 rekod. Eksport berasingan tersedia. Tiada sokongan XLSX pada versi ini. Jika link API berubah, dapatkan JSON daripada portal rasmi; jangan gunakan data rekaan. GitHub Pages preview menyimpan takwim di browser sendiri, LAN admin menyimpan pada TV. Takwim lama yang di-cache automatik tidak digunakan lagi; import diperlukan selepas naik taraf. Muat turun tahun seterusnya apabila dikeluarkan.

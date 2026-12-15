@@ -1,0 +1,14 @@
+'use strict';
+const Takwim=(()=>{
+ const KEY='warden-takwim-offline-v1', ZONE='KDH02', MAX=3660, fields=['fajr','syuruk','dhuhr','asr','maghrib','isha'];
+ const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], hijriMonths=['Muharam','Safar','Rabiulawal','Rabiulakhir','Jamadilawal','Jamadilakhir','Rejab','Syaaban','Ramadan','Syawal','Zulkaedah','Zulhijjah'];
+ const empty=()=>({zone:ZONE,prayerTime:[]});
+ function date(s){if(typeof s!=='string')throw Error('Tarikh Masihi tidak sah.');let m=s.match(/^(\d{1,2})-([A-Za-z]{3})-(\d{4})$/);if(m){const i=months.findIndex(x=>x.toLowerCase()===m[2].toLowerCase());if(i<0)throw Error('Bulan tidak sah.');s=m[3]+'-'+String(i+1).padStart(2,'0')+'-'+m[1].padStart(2,'0');}if(!/^\d{4}-\d{2}-\d{2}$/.test(s)||Number(s.slice(0,4))<1900||Number(s.slice(0,4))>2199||!Number.isFinite(Date.parse(s))||new Date(s).toISOString().slice(0,10)!==s)throw Error('Tarikh Masihi tidak sah: '+s);return s;}
+ function normalize(data,allowEmpty=false){if(!data||data.zone!==ZONE||!Array.isArray(data.prayerTime)||data.prayerTime.length>MAX||(!allowEmpty&&!data.prayerTime.length))throw Error('Fail mesti JSON e-Solat JAKIM zon KDH02 dengan senarai prayerTime.');const seen=new Set(),rows=data.prayerTime.map(x=>{if(!x||typeof x!=='object')throw Error('Rekod tidak sah.');const d=date(x.date);if(seen.has(d))throw Error('Tarikh berganda: '+d);seen.add(d);const h=typeof x.hijri==='string'&&x.hijri.match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!h||Number(h[1])<1200||Number(h[1])>1600||Number(h[2])<1||Number(h[2])>12||Number(h[3])<1||Number(h[3])>30)throw Error('Tarikh Hijri tidak sah: '+d);const o={date:d,hijri:x.hijri};let prev='';for(const k of fields){if(typeof x[k]!=='string'||!/^(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(x[k]))throw Error('Waktu '+k+' tidak sah: '+d);const v=x[k].slice(0,5);if(prev&&v<=prev)throw Error('Susunan waktu solat tidak sah: '+d);o[k]=v;prev=v;}return o;});rows.sort((a,b)=>a.date.localeCompare(b.date));return {zone:ZONE,prayerTime:rows};}
+ function merge(old,incoming){const m=new Map(normalize(old,true).prayerTime.map(x=>[x.date,x]));for(const row of normalize(incoming).prayerTime)m.set(row.date,row);if(m.size>MAX)throw Error('Maksimum 3,660 tarikh.');return normalize({zone:ZONE,prayerTime:[...m.values()]},true);}
+ let cacheRaw=null,cache=null;
+ function previewRead(){const raw=localStorage.getItem(KEY)||'';if(raw!==cacheRaw||!cache){cache=raw?normalize(JSON.parse(raw),true):empty();cacheRaw=raw;}return cache;}
+ function previewImport(d){const result=merge(previewRead(),d);localStorage.setItem(KEY,JSON.stringify(result));return result;}
+ function display(row){if(!row)return null;const p={};for(const k of fields)p[k]=row[k];const [y,m,d]=row.hijri.split('-').map(Number);p.hijri=d+' '+hijriMonths[m-1]+' '+y+'H';return p;}
+ return {empty,normalize,merge,previewRead,previewImport,display,ZONE};
+})();
