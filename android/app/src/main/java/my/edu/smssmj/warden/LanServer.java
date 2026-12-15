@@ -20,6 +20,11 @@ final class LanServer extends NanoHTTPD {
   boolean importTakwim(String raw);
   String announcement();
   boolean saveAnnouncement(String revision,String raw);
+  String media();
+  boolean saveMedia(String revision,String raw);
+  void uploadMedia(InputStream in,String name,String type)throws Exception;
+  File mediaFile(String id);
+  String mediaType(String id);
   String slides();
   boolean saveSlides(String revision,String raw);
  }
@@ -66,7 +71,7 @@ final class LanServer extends NanoHTTPD {
  }
  private synchronized boolean authorized(String auth){long now=SystemClock.elapsedRealtime();if(token.isEmpty()||now>tokenUntil||now>tokenMax||auth==null||!equal("Bearer "+token,auth))return false;tokenUntil=Math.min(tokenMax,now+1800000);return true;}
  static String revision(String raw){try{return android.util.Base64.encodeToString(MessageDigest.getInstance("SHA-256").digest(raw.getBytes(StandardCharsets.UTF_8)),android.util.Base64.NO_WRAP);}catch(Exception e){throw new IllegalStateException(e);}}
- private Response secure(Response res){res.addHeader("Cache-Control","no-store");res.addHeader("X-Content-Type-Options","nosniff");res.addHeader("X-Frame-Options","DENY");res.addHeader("Referrer-Policy","no-referrer");res.addHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");res.closeConnection(true);return res;}
+ private Response secure(Response res){res.addHeader("Cache-Control","no-store");res.addHeader("X-Content-Type-Options","nosniff");res.addHeader("X-Frame-Options","DENY");res.addHeader("Referrer-Policy","no-referrer");res.addHeader("Content-Security-Policy","default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");res.closeConnection(true);return res;}
  private Response json(Response.Status status,JSONObject o){return secure(newFixedLengthResponse(status,"application/json; charset=utf-8",o.toString()));}
  private Response error(Response.Status status,String msg){try{return json(status,new JSONObject().put("error",msg));}catch(JSONException e){return secure(newFixedLengthResponse(status,"text/plain",msg));}}
  private JSONObject body(IHTTPSession session)throws Exception{
@@ -83,7 +88,7 @@ final class LanServer extends NanoHTTPD {
  private Response adminPage()throws IOException {
   String h;
   try(InputStream in=context.getAssets().open("admin.html")){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);h=new String(out.toByteArray(),StandardCharsets.UTF_8);}
-  h=h.replace("admin-v8.js","lan-admin-v5.js").replace("Kembali ke dashboard ›","Panel LAN").replace("href=\"index.html\"","href=\"admin.html\"");
+  h=h.replace("admin-v9.js","lan-admin-v6.js").replace("Kembali ke dashboard ›","Panel LAN").replace("href=\"index.html\"","href=\"admin.html\"");
   return secure(newFixedLengthResponse(Response.Status.OK,"text/html; charset=utf-8",h));
  }
  @Override public Response serve(IHTTPSession s){
@@ -95,13 +100,13 @@ final class LanServer extends NanoHTTPD {
    String path=s.getUri();Method m=s.getMethod();
    if(m==Method.GET){
     if(path.equals("/")||path.equals("/index.html")||path.equals("/admin.html"))return adminPage();
-    if(path.equals("/admin-v8.css"))return asset("admin-v8.css","text/css; charset=utf-8");
+    if(path.equals("/admin-v9.css"))return asset("admin-v9.css","text/css; charset=utf-8");
     if(path.equals("/store-v2.js"))return asset("store-v2.js","application/javascript; charset=utf-8");
-    if(path.equals("/lan-admin-v5.js"))return asset("lan-admin-v5.js","application/javascript; charset=utf-8");
+    if(path.equals("/lan-admin-v6.js"))return asset("lan-admin-v6.js","application/javascript; charset=utf-8");
     if(path.equals("/takwim-v2.js"))return asset("takwim-v2.js","application/javascript; charset=utf-8");
     if(path.equals("/takwim-admin-v1.js"))return asset("takwim-admin-v1.js","application/javascript; charset=utf-8");
-    if(path.equals("/slides-v1.js"))return asset("slides-v1.js","application/javascript; charset=utf-8");
-    if(path.equals("/slides-admin-v1.js"))return asset("slides-admin-v1.js","application/javascript; charset=utf-8");
+    if(path.equals("/media-v1.js"))return asset("media-v1.js","application/javascript; charset=utf-8");
+    if(path.equals("/media-admin-v1.js"))return asset("media-admin-v1.js","application/javascript; charset=utf-8");
     if(path.equals("/announcement-v1.js"))return asset("announcement-v1.js","application/javascript; charset=utf-8");
     if(path.equals("/announcement-admin-v1.js"))return asset("announcement-admin-v1.js","application/javascript; charset=utf-8");
     if(path.equals("/logo.webp"))return asset("logo.webp","image/webp");
@@ -114,6 +119,12 @@ final class LanServer extends NanoHTTPD {
    if(!authorized(s.getHeaders().get("authorization")))return error(Response.Status.UNAUTHORIZED,"Sesi tamat. Jana kod pada TV.");
    if(path.equals("/api/data")&&m==Method.GET){String raw=backend.data();return json(Response.Status.OK,new JSONObject().put("revision",revision(raw)).put("data",new JSONObject(raw)));}
    if(path.equals("/api/data")&&m==Method.POST){JSONObject b=body(s);String raw=b.getJSONObject("data").toString();if(!validData(raw))return error(Response.Status.BAD_REQUEST,"Data tidak sah.");if(!backend.save(b.getString("revision"),raw))return error(Response.Status.CONFLICT,"Data telah berubah. Muat semula sebelum menyimpan.");return json(Response.Status.OK,new JSONObject().put("ok",true));}
+   if(path.equals("/api/media")&&m==Method.GET){String raw=backend.media();return json(Response.Status.OK,new JSONObject().put("revision",revision(raw)).put("data",new JSONObject(raw)));}
+   if(path.equals("/api/media")&&m==Method.POST){JSONObject b=body(s);if(!backend.saveMedia(b.getString("revision"),b.getJSONObject("data").toString()))return error(Response.Status.CONFLICT,"Media berubah atau tidak sah. Muat semula.");return json(Response.Status.OK,new JSONObject().put("ok",true));}
+   if(path.equals("/api/media/upload")&&m==Method.POST){
+    try{String length=s.getHeaders().get("content-length"),type=s.getHeaders().get("x-media-type"),ct=s.getHeaders().get("content-type");if(length==null||s.getHeaders().containsKey("transfer-encoding")||type==null||!MediaLibrary.typeOk(type)||ct==null||!ct.toLowerCase(Locale.ROOT).startsWith("multipart/form-data"))throw new IOException("Upload tidak sah.");long len=Long.parseLong(length);if(len<1||len>MediaLibrary.limit(type)+65536L)throw new IOException("Fail melebihi had media.");if(context.getCacheDir().getUsableSpace()<len+64L*1024*1024)throw new IOException("Storan TV hampir penuh.");Map<String,String> parts=new HashMap<>();s.parseBody(parts);String temp=parts.get("file");if(temp==null)throw new IOException("Fail tidak diterima.");String name=URLDecoder.decode(s.getHeaders().getOrDefault("x-media-name","Media"),"UTF-8");try(InputStream in=new FileInputStream(temp)){backend.uploadMedia(in,name,type);}return json(Response.Status.OK,new JSONObject().put("ok",true));}catch(Exception e){return error(Response.Status.BAD_REQUEST,e.getMessage()==null?"Upload gagal.":e.getMessage());}
+   }
+   if(path.startsWith("/api/media/file/")&&m==Method.GET){String id=path.substring("/api/media/file/".length());if(!id.matches("[a-f0-9]{32}"))return error(Response.Status.NOT_FOUND,"Fail tiada.");File f=backend.mediaFile(id);String type=backend.mediaType(id);if(f==null||!MediaLibrary.typeOk(type))return error(Response.Status.NOT_FOUND,"Fail tiada.");return secure(newFixedLengthResponse(Response.Status.OK,type,new FileInputStream(f),f.length()));}
    if(path.equals("/api/slides")&&m==Method.GET){String raw=backend.slides();return json(Response.Status.OK,new JSONObject().put("revision",revision(raw)).put("data",new JSONObject(raw)));}
    if(path.equals("/api/slides")&&m==Method.POST){JSONObject b=body(s);String raw=b.getJSONObject("data").toString();if(!SlideData.valid(raw))return error(Response.Status.BAD_REQUEST,"Tetapan gambar tidak sah.");if(!backend.saveSlides(b.getString("revision"),raw))return error(Response.Status.CONFLICT,"Slideshow berubah. Muat semula.");return json(Response.Status.OK,new JSONObject().put("ok",true));}
    if(path.equals("/api/takwim")&&m==Method.GET)return json(Response.Status.OK,new JSONObject().put("data",new JSONObject(backend.takwim())));

@@ -43,3 +43,7 @@ Import menerima nama bulan Melayu dan Inggeris termasuk Mac, Mei, Ogos, Okt dan 
 
 ## Tema Madjiwa & Hebahan (v3.5)
 Tema maroon/emas/hijau berdasarkan logo sekolah. Marquee HEBAHAN di bawah dashboard, tetapan teks (2,000 aksara), kelajuan dan aktif/nonaktif dalam Pentadbir LAN atau TV. Default ialah ucapan selamat datang; teks kosong atau nyahaktif menyembunyikan bar. Data disimpan dalam rekod SQLite berasingan, dikemas kini pada dashboard setiap 3 saat. Preview web menggunakan localStorage. Backup jadual JSON tidak merangkumi hebahan.
+
+
+## Media Edition v3.6
+Paparan media besar 60% kiri (object-fit contain), warden hari ini/esok di kanan atas, 6 waktu solat dalam grid 3x2 di kanan bawah. Sehingga 20 media aktif/tidak aktif gabungan. Gambar JPG/PNG/WebP hingga 15 MiB; video MP4/WebM hingga 25 MiB, autoplay mute hingga tamat sebelum slaid seterusnya; jika video rosak atau tersangkut melebihi 30 saat, skip. MP4 H.264 disyorkan. Media dalam storan dalaman fail TV, metadata SQLite. Gambar v3.5 dimigrasi secara automatik tanpa memadam rekod asal. Upload LAN menggunakan multipart dan sesi admin sedia ada, atau picker TV. Preview GitHub Pages menggunakan IndexedDB, tidak disegerakkan dengan TV. Backup jadual JSON tidak termasuk media. Ruang bebas minimum 64 MiB selain ruang upload; codec bergantung pada TV.
