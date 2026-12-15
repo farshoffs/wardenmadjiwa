@@ -27,3 +27,6 @@ Android Studio / Java 17 / Gradle 8.9 / SDK 35. Folder docs juga menjadi sumber 
 
 ## Slideshow (v3.1)
 Dashboard minimal dengan gambar bulat. Admin tempatan, admin LAN dan preview web mempunyai Pengurusan Slideshow: tambah/padam, aktif/nonaktif, naik/turun susunan, tempoh 3–60 saat. Maksimum 6 gambar, dimampatkan JPEG sehingga 720px, disimpan dalam rekod SQLite berasingan (preview: localStorage). Fail asli tidak disimpan. TV menyemak perubahan setiap 5 saat. Logo sekolah ialah fallback apabila slideshow dimatikan/tiada gambar. Admin LAN memerlukan pairing seperti biasa. Eksport/import jadual JSON sedia ada tidak termasuk gambar. Gunakan browser telefon/laptop untuk upload jika TV tiada pemilih fail. Preview tidak berkongsi gambar dengan TV.
+
+## Design v3.2 — Royal Blue & Gold
+Dashboard tiga kolum seperti rujukan: slideshow berbingkai lengkung emas di kiri, senarai warden di tengah, waktu solat di kanan. Jam 12 jam, tarikh Hijri menggunakan data JAKIM jika tersedia. Syuruk dikekalkan; jika tiada gambar, lencana sekolah digunakan. Upload foto sekolah sendiri melalui admin LAN atau preview. Nama, masa dan gambar tidak dihardcode.
