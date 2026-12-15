@@ -39,3 +39,7 @@ Klik ikon gear atau BACK dari dashboard TV. Masukkan/cipta PIN tempatan, pilih P
 
 ## Pembetulan takwim v3.4.1
 Import menerima nama bulan Melayu dan Inggeris termasuk Mac, Mei, Ogos, Okt dan Dis. Untuk TV v3.4 tanpa pemasangan semula, gunakan https://farshoffs.github.io/wardenmadjiwa/takwim-converter.html untuk menukar tarikh kepada ISO; kemudian import JSON hasil penukaran. Data diproses secara tempatan pada browser.
+
+
+## Tema Madjiwa & Hebahan (v3.5)
+Tema maroon/emas/hijau berdasarkan logo sekolah. Marquee HEBAHAN di bawah dashboard, tetapan teks (2,000 aksara), kelajuan dan aktif/nonaktif dalam Pentadbir LAN atau TV. Default ialah ucapan selamat datang; teks kosong atau nyahaktif menyembunyikan bar. Data disimpan dalam rekod SQLite berasingan, dikemas kini pada dashboard setiap 3 saat. Preview web menggunakan localStorage. Backup jadual JSON tidak merangkumi hebahan.

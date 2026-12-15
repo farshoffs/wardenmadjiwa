@@ -1,0 +1,7 @@
+'use strict';
+(()=>{
+ const bar=document.getElementById('announcementBar'),view=document.getElementById('announcementWindow'),text=document.getElementById('announcementText');let previous='',current=null,layoutWidth=0,textWidth=0;
+ function layout(force=false){if(!current||bar.hidden)return;const width=view.clientWidth,len=text.scrollWidth;if(!width||!len)return;if(!force&&width===layoutWidth&&len===textWidth)return;layoutWidth=width;textWidth=len;const velocity={slow:60,normal:100,fast:150}[current.speed]*Math.max(.45,window.innerWidth/1920);text.style.setProperty('--notice-window',width+'px');text.style.setProperty('--notice-duration',Math.max(3,(width+len)/velocity)+'s');text.style.animationName='none';void text.offsetWidth;text.style.animationName='';}
+ function sync(){try{const d=Announcement.validate(Store.native?JSON.parse(WardenNative.readAnnouncement()):Announcement.previewRead()),raw=JSON.stringify(d);if(raw!==previous){previous=raw;current=d;bar.hidden=!d.enabled||!d.text;text.textContent=d.text;layout(true);}else layout();}catch(e){/* retain last valid setting */}}
+ sync();setInterval(sync,3000);window.addEventListener('resize',()=>layout(true));window.addEventListener('storage',sync);window.addEventListener('focus',sync);
+})();

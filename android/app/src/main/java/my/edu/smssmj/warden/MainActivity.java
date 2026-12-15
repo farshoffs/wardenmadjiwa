@@ -37,6 +37,8 @@ public class MainActivity extends Activity {
   synchronized boolean saveSlides(String expected,String raw,boolean revision){String current=slides();if(!SlideData.valid(raw)||!(revision?LanServer.revision(current):current).equals(expected))return false;put("slides",raw);return true;}
   synchronized String takwim(){String v=get("takwim-offline");return v.isEmpty()?TakwimData.EMPTY:v;}
   synchronized boolean importTakwim(String raw){try{put("takwim-offline",TakwimData.merge(takwim(),raw));return true;}catch(Exception e){return false;}}
+  synchronized String announcement(){String v=get("announcement");return v.isEmpty()?AnnouncementData.EMPTY:v;}
+  synchronized boolean saveAnnouncement(String expected,String raw,boolean revision){String current=announcement();if(!AnnouncementData.valid(raw)||!(revision?LanServer.revision(current):current).equals(expected))return false;put("announcement",raw);return true;}
   synchronized void put(String k,String v){ContentValues x=new ContentValues();x.put("k",k);x.put("v",v);getWritableDatabase().insertWithOnConflict("kv",null,x,SQLiteDatabase.CONFLICT_REPLACE);}
  }
  @Override public void onCreate(Bundle b){super.onCreate(b);db=new Db(this);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);full();web=new WebView(this);setContentView(web);web.setBackgroundColor(0xff10251e);WebSettings s=web.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);web.setWebChromeClient(new WebChromeClient());web.addJavascriptInterface(new Bridge(),"WardenNative");web.setWebViewClient(new WebViewClient(){
@@ -94,6 +96,8 @@ public class MainActivity extends Activity {
   stopLan();try{LanServer s=new LanServer(this,ip,new LanServer.Backend(){
    public String data(){return db.data();}
    public boolean save(String revision,String raw){boolean ok=db.save(revision,raw,true);if(ok)refresh();return ok;}
+   public String announcement(){return db.announcement();}
+   public boolean saveAnnouncement(String revision,String raw){return db.saveAnnouncement(revision,raw,true);}
    public String slides(){return db.slides();}
    public boolean saveSlides(String revision,String raw){return db.saveSlides(revision,raw,true);}
    public String takwim(){return db.takwim();}
@@ -110,6 +114,8 @@ public class MainActivity extends Activity {
   @JavascriptInterface public synchronized boolean unlock(String pin){if(pin==null||!pin.matches("[0-9]{4,12}")||System.currentTimeMillis()<blockedUntil)return false;String saved=db.get("pin");if(saved.isEmpty()){byte[] random=new byte[24];new SecureRandom().nextBytes(random);String salt=android.util.Base64.encodeToString(random,android.util.Base64.NO_WRAP);db.put("pin",salt+":"+digest(salt,pin));unlocked=true;return true;}String[] p=saved.split(":",2);boolean ok=p.length==2&&MessageDigest.isEqual(p[1].getBytes(StandardCharsets.UTF_8),digest(p[0],pin).getBytes(StandardCharsets.UTF_8));if(ok){failures=0;unlocked=true;}else{unlocked=false;if(++failures>=5){blockedUntil=System.currentTimeMillis()+300000;failures=0;}}return ok;}
   @JavascriptInterface public void lock(){unlocked=false;}
   @JavascriptInterface public boolean writeDataIfCurrent(String raw,String expected){return unlocked&&db.save(expected,raw,false);}
+  @JavascriptInterface public String readAnnouncement(){return db.announcement();}
+  @JavascriptInterface public boolean writeAnnouncement(String raw,String expected){return unlocked&&db.saveAnnouncement(expected,raw,false);}
   @JavascriptInterface public String readSlides(){return db.slides();}
   @JavascriptInterface public boolean writeSlides(String raw,String expected){return unlocked&&db.saveSlides(expected,raw,false);}
   @JavascriptInterface public void pickSlide(){if(!unlocked)return;runOnUiThread(()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("image/*");i.addCategory(Intent.CATEGORY_OPENABLE);try{startActivityForResult(i,93);}catch(ActivityNotFoundException e){toast("Gunakan admin LAN untuk muat naik gambar.");}});}
